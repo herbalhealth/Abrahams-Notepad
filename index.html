@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Notepad</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style id="custom-fonts-style"></style>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        :root {
+            --bg-color: #f3f7fa;
+            --sidebar-bg: #ffffff;
+            --paper-bg: #ffffff;
+            --text-color: #1f2937;
+            --border-color: #e5e7eb;
+            --accent-color: #3b82f6;
+            --hover-color: #eff6ff;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --sidebar-bg: #1e293b;
+            --paper-bg: #1e293b;
+            --text-color: #f1f5f9;
+            --border-color: #334155;
+            --accent-color: #60a5fa;
+            --hover-color: #334155;
+        }
+
+        [data-theme="sepia"] {
+            --bg-color: #f4ecd8;
+            --sidebar-bg: #fdf6e3;
+            --paper-bg: #fdf6e3;
+            --text-color: #5b4636;
+            --border-color: #d3c6aa;
+            --accent-color: #8b4513;
+            --hover-color: #eee1c4;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s ease;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            background: linear-gradient(135deg, #eff6ff 0%, #ffffff 50%, #dbeafe 100%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            transition: opacity 0.8s ease-in-out, visibility 0.8s;
+        }
+
+        .splash-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .splash-icon {
+            width: 180px;
+            height: 180px;
+            transform: scale(0);
+            filter: drop-shadow(0 20px 30px rgba(59, 130, 246, 0.2));
+            animation: popIn 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .splash-text {
+            margin-top: 24px;
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #2563eb;
+            letter-spacing: 0.2em;
+            opacity: 0;
+            animation: fadeIn 0.5s ease forwards;
+            animation-delay: 0.3s;
+        }
+
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        .sidebar {
+            width: 260px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            transition: transform 0.3s ease;
+        }
+
+        .note-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.2s;
+            position: relative;
+        }
+
+        .note-item:hover { background-color: var(--hover-color); }
+        .note-item.active { 
+            background-color: var(--hover-color);
+            border-left: 4px solid var(--accent-color);
+        }
+
+        .delete-note-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0;
+            transition: opacity 0.2s;
+            color: #ef4444;
+        }
+
+        .note-item:hover .delete-note-btn { opacity: 1; }
+
+        .paper-container {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            background-color: var(--paper-bg);
+            border: 1px solid var(--border-color);
+            flex-grow: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #editor {
+            outline: none;
+            flex-grow: 1;
+            padding: 2rem;
+            min-height: 100%;
+        }
+
+        #editor ul { list-style-type: disc; padding-left: 2rem; margin: 10px 0; }
+        #editor ol { list-style-type: decimal; padding-left: 2rem; margin: 10px 0; }
+        #editor li { margin-bottom: 4px; }
+
+        .todo-item { display: flex; align-items: flex-start; gap: 10px; margin: 8px 0; }
+        .todo-checkbox {
+            width: 1.2rem;
+            height: 1.2rem;
+            margin-top: 0.3rem;
+            cursor: pointer;
+        }
+
+        #editor img {
+            max-width: 100%;
+            border-radius: 8px;
+            margin: 12px 0;
+        }
+
+        .toolbar-btn {
+            padding: 8px;
+            border-radius: 6px;
+            transition: all 0.2s;
+            color: var(--text-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .toolbar-btn:hover { background-color: rgba(0,0,0,0.05); }
+
+        .theme-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .theme-dot.active { border-color: var(--accent-color); }
+
+        #editor:empty:before {
+            content: attr(data-placeholder);
+            color: #9ca3af;
+            font-style: italic;
+        }
+
+        input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+            background: none;
+            padding: 0;
+        }
+
+        @media (max-width: 768px) {
+            .sidebar {
+                position: absolute;
+                left: 0;
+                top: 0;
+                z-index: 40;
+                transform: translateX(-100%);
+            }
+            .sidebar.open { transform: translateX(0); }
+        }
+    </style>
+</head>
+<body class="flex">
+    <div id="splash-screen">
+        <div class="splash-content" id="splash-content">
+            <svg class="splash-icon" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="128" y="96" width="256" height="320" rx="20" fill="white" stroke="#2563eb" stroke-width="16"/>
+                <path d="M128 128H384M128 160H384M128 192H384M128 224H384" stroke="#bfdbfe" stroke-width="8" stroke-linecap="round"/>
+                <rect x="160" y="64" width="24" height="64" rx="12" fill="#2563eb"/>
+                <rect x="216" y="64" width="24" height="64" rx="12" fill="#2563eb"/>
+                <rect x="272" y="64" width="24" height="64" rx="12" fill="#2563eb"/>
+                <rect x="328" y="64" width="24" height="64" rx="12" fill="#2563eb"/>
+                <path d="M220 300L340 180" stroke="#facc15" stroke-width="32" stroke-linecap="round"/>
+                <path d="M200 320L220 300" stroke="#2563eb" stroke-width="24" stroke-linecap="round"/>
+                <path d="M340 180L360 160" stroke="#f87171" stroke-width="32" stroke-linecap="round"/>
+            </svg>
+            <div class="splash-text">NOTES</div>
+        </div>
+    </div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+        <div class="p-4 border-bottom border-gray-200 flex flex-col gap-4">
+            <button onclick="createNewNote()" class="flex items-center justify-center gap-2 w-full py-2 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition-all">
+                <i data-lucide="plus" size="18"></i> New Note
+            </button>
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase opacity-50">My Notes</span>
+                <div class="flex gap-1">
+                    <div onclick="setTheme('light')" class="theme-dot bg-white border-gray-300" title="Light"></div>
+                    <div onclick="setTheme('dark')" class="theme-dot bg-gray-800" title="Dark"></div>
+                    <div onclick="setTheme('sepia')" class="theme-dot bg-[#fdf6e3] border-[#d3c6aa]" title="Sepia"></div>
+                </div>
+            </div>
+        </div>
+        <div id="notes-list" class="overflow-y-auto flex-grow">
+            <!-- Notes list items injected here -->
+        </div>
+        <div class="p-4 border-t border-gray-200 text-center">
+             <p id="status" class="text-xs opacity-60">Ready to write</p>
+        </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-grow flex flex-col h-screen p-4 md:p-6 overflow-hidden">
+        <header class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-3">
+                <button onclick="toggleSidebar()" class="md:hidden toolbar-btn"><i data-lucide="menu"></i></button>
+                <input type="text" id="note-title" class="bg-transparent text-2xl font-bold outline-none border-b-2 border-transparent focus:border-blue-500 transition-all" value="Untitled Note" placeholder="Note Title...">
+            </div>
+            <div class="flex gap-2">
+                <button id="downloadPdfBtn" class="flex items-center gap-2 px-3 py-1.5 bg-red-600 text-white rounded-lg text-sm font-semibold hover:bg-red-700 transition-all">
+                    <i data-lucide="file-text" size="16"></i> PDF
+                </button>
+                <button id="downloadTxtBtn" class="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 transition-all">
+                    <i data-lucide="download" size="16"></i> TXT
+                </button>
+            </div>
+        </header>
+
+        <!-- Tool Bar -->
+        <div class="bg-white border border-gray-200 rounded-t-xl p-2 px-4 flex flex-wrap gap-2 items-center shadow-sm" style="background-color: var(--paper-bg); border-color: var(--border-color)">
+            <button class="toolbar-btn" onclick="execCmd('bold')" title="Bold"><i data-lucide="bold" size="18"></i></button>
+            <button class="toolbar-btn" onclick="execCmd('italic')" title="Italic"><i data-lucide="italic" size="18"></i></button>
+            <button class="toolbar-btn" onclick="execCmd('underline')" title="Underline"><i data-lucide="underline" size="18"></i></button>
+            <div class="w-px h-6 bg-gray-300 mx-1"></div>
+            <div class="flex items-center gap-1" title="Text Color">
+                <input type="color" id="textColorPicker" oninput="execCmd('foreColor', this.value)">
+                <i data-lucide="palette" size="16" class="opacity-50"></i>
+            </div>
+            <div class="w-px h-6 bg-gray-300 mx-1"></div>
+            <button class="toolbar-btn" onclick="execCmd('insertUnorderedList')" title="Bullet List"><i data-lucide="list" size="18"></i></button>
+            <button class="toolbar-btn" onclick="execCmd('insertOrderedList')" title="Numbered List"><i data-lucide="list-ordered" size="18"></i></button>
+            <button class="toolbar-btn" onclick="insertCheckbox()" title="Add Checkbox"><i data-lucide="check-square" size="18"></i></button>
+            <div class="w-px h-6 bg-gray-300 mx-1"></div>
+            <button class="toolbar-btn" onclick="document.getElementById('fontUpload').click()" title="Upload Font">
+                <i data-lucide="type" size="18"></i>
+            </button>
+            <input type="file" id="fontUpload" class="hidden" accept=".ttf,.otf,.woff,.woff2">
+            <button class="toolbar-btn" onclick="document.getElementById('imageUpload').click()" title="Add Image"><i data-lucide="image" size="18"></i></button>
+            <input type="file" id="imageUpload" class="hidden" accept="image/*">
+            <div class="ml-auto text-xs opacity-50" id="word-stats">0 words</div>
+        </div>
+
+        <div class="paper-container rounded-b-xl overflow-hidden" id="printable-area">
+            <div id="editor" contenteditable="true" data-placeholder="Start typing your notes here..."></div>
+        </div>
+    </main>
+
+    <div id="toast" class="fixed bottom-8 right-8 bg-gray-900 text-white px-6 py-3 rounded-xl text-sm opacity-0 pointer-events-none transition-all transform translate-y-2 shadow-xl z-50"></div>
+
+    <script>
+        let notes = JSON.parse(localStorage.getItem('pro_notepad_notes')) || [];
+        let currentNoteId = localStorage.getItem('pro_notepad_current_id');
+        
+        const editor = document.getElementById('editor');
+        const titleInput = document.getElementById('note-title');
+        const notesList = document.getElementById('notes-list');
+        const statusText = document.getElementById('status');
+        const toast = document.getElementById('toast');
+        const fontUpload = document.getElementById('fontUpload');
+        const imageUpload = document.getElementById('imageUpload');
+        const splashScreen = document.getElementById('splash-screen');
+        const splashContent = document.getElementById('splash-content');
+        const popSound = new Audio('https://assets.mixkit.co/active_storage/sfx/2571/2571-preview.mp3');
+
+        lucide.createIcons();
+
+        window.onload = () => {
+            // Initialization
+            if (notes.length === 0) {
+                createNewNote();
+            } else {
+                if (!currentNoteId) currentNoteId = notes[0].id;
+                loadNote(currentNoteId);
+            }
+            renderNotesList();
+            setTheme(localStorage.getItem('pro_notepad_theme') || 'light');
+
+            // Automatic Splash Logic
+            popSound.play().catch(() => {
+                // Browsers often block auto-audio until a click. 
+                // We'll still show the splash even if sound fails.
+                console.log("Audio play blocked - waiting for interaction");
+            });
+
+            setTimeout(() => {
+                splashScreen.style.opacity = '0';
+                setTimeout(() => {
+                    splashScreen.style.visibility = 'hidden';
+                }, 800);
+            }, 2000);
+        };
+
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('open');
+        }
+
+        function createNewNote() {
+            const newNote = {
+                id: Date.now().toString(),
+                title: "Untitled Note",
+                content: "",
+                timestamp: Date.now()
+            };
+            notes.unshift(newNote);
+            currentNoteId = newNote.id;
+            saveAll();
+            loadNote(currentNoteId);
+            renderNotesList();
+            showToast("New note created");
+        }
+
+        function loadNote(id) {
+            const note = notes.find(n => n.id === id);
+            if (!note) return;
+            currentNoteId = id;
+            titleInput.value = note.title;
+            editor.innerHTML = note.content;
+            localStorage.setItem('pro_notepad_current_id', id);
+            renderNotesList();
+            updateStats();
+        }
+
+        function deleteNote(id, event) {
+            event.stopPropagation();
+            if (notes.length === 1) {
+                showToast("Cannot delete the only note");
+                return;
+            }
+            notes = notes.filter(n => n.id !== id);
+            if (currentNoteId === id) {
+                currentNoteId = notes[0].id;
+                loadNote(currentNoteId);
+            }
+            saveAll();
+            renderNotesList();
+            showToast("Note deleted");
+        }
+
+        function renderNotesList() {
+            notesList.innerHTML = '';
+            notes.forEach(note => {
+                const item = document.createElement('div');
+                item.className = `note-item ${note.id === currentNoteId ? 'active' : ''}`;
+                item.onclick = () => loadNote(note.id);
+                item.innerHTML = `
+                    <div class="font-semibold truncate pr-6">${note.title || 'Untitled'}</div>
+                    <div class="text-xs opacity-50 truncate">${new Date(note.timestamp).toLocaleDateString()}</div>
+                    <button class="delete-note-btn" onclick="deleteNote('${note.id}', event)">
+                        <i data-lucide="trash-2" size="14"></i>
+                    </button>
+                `;
+                notesList.appendChild(item);
+            });
+            lucide.createIcons();
+        }
+
+        function saveAll() {
+            localStorage.setItem('pro_notepad_notes', JSON.stringify(notes));
+        }
+
+        function updateCurrentNote() {
+            const note = notes.find(n => n.id === currentNoteId);
+            if (note) {
+                const checkboxes = editor.querySelectorAll('input[type="checkbox"]');
+                checkboxes.forEach(cb => {
+                    if(cb.checked) cb.setAttribute('checked', 'checked');
+                    else cb.removeAttribute('checked');
+                });
+
+                note.title = titleInput.value;
+                note.content = editor.innerHTML;
+                note.timestamp = Date.now();
+                saveAll();
+                renderNotesList();
+                statusText.innerText = 'All changes saved';
+            }
+        }
+
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('pro_notepad_theme', theme);
+            document.querySelectorAll('.theme-dot').forEach(dot => {
+                dot.classList.toggle('active', dot.getAttribute('title').toLowerCase() === theme);
+            });
+        }
+
+        function execCmd(command, value = null) {
+            document.execCommand(command, false, value);
+            editor.focus();
+            updateCurrentNote();
+        }
+
+        function insertCheckbox() {
+            const selection = window.getSelection();
+            if (!selection.rangeCount) return;
+            const range = selection.getRangeAt(0);
+            const div = document.createElement('div');
+            div.className = 'todo-item';
+            div.innerHTML = `<input type="checkbox" class="todo-checkbox"><span>&nbsp;</span>`;
+            range.insertNode(div);
+            const newRange = document.createRange();
+            newRange.setStart(div.lastChild, 1);
+            newRange.collapse(true);
+            selection.removeAllRanges();
+            selection.addRange(newRange);
+            editor.focus();
+            updateCurrentNote();
+        }
+
+        titleInput.addEventListener('input', () => {
+            statusText.innerText = 'Syncing...';
+            clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(updateCurrentNote, 500);
+        });
+
+        editor.addEventListener('input', () => {
+            updateStats();
+            statusText.innerText = 'Syncing...';
+            clearTimeout(this.saveTimeout);
+            this.saveTimeout = setTimeout(updateCurrentNote, 1000);
+        });
+
+        editor.addEventListener('change', (e) => {
+            if (e.target.classList.contains('todo-checkbox')) updateCurrentNote();
+        });
+
+        fontUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const fontName = 'CustomFont_' + Date.now();
+                    const fontFace = `@font-face { font-family: '${fontName}'; src: url('${event.target.result}'); }`;
+                    document.getElementById('custom-fonts-style').appendChild(document.createTextNode(fontFace));
+                    editor.style.fontFamily = `'${fontName}', sans-serif`;
+                    showToast(`Font applied!`);
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        imageUpload.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => execCmd('insertHTML', `<img src="${event.target.result}">`);
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function updateStats() {
+            const text = editor.innerText.trim();
+            const count = text ? text.split(/\s+/).length : 0;
+            document.getElementById('word-stats').innerText = `${count} words`;
+        }
+
+        document.getElementById('downloadTxtBtn').addEventListener('click', () => {
+            const blob = new Blob([editor.innerText], { type: 'text/plain' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `${titleInput.value}.txt`;
+            a.click();
+        });
+
+        document.getElementById('downloadPdfBtn').addEventListener('click', () => {
+            showToast('Generating PDF...');
+            const opt = {
+                margin: 0.5,
+                filename: `${titleInput.value}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+            html2pdf().set(opt).from(document.getElementById('printable-area')).save();
+        });
+
+        function showToast(msg) {
+            toast.innerText = msg;
+            toast.classList.remove('opacity-0', 'translate-y-2');
+            setTimeout(() => toast.classList.add('opacity-0', 'translate-y-2'), 3000);
+        }
+    </script>
+</body>
+</html>
